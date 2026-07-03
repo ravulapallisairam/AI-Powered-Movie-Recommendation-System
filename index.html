@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI-Powered Movie Recommendation System</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ── CINEMATIC LOADING SCREEN ─────────────────────────────── -->
+<div id="loading-screen" style="
+  position:fixed;inset:0;background:#000;z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow:hidden;transition:opacity .8s ease">
+
+  <!-- Film strip top -->
+  <div style="position:absolute;top:0;left:0;right:0;height:40px;background:#111;display:flex;align-items:center;overflow:hidden" id="filmstrip-top"></div>
+
+  <!-- Film strip bottom -->
+  <div style="position:absolute;bottom:0;left:0;right:0;height:40px;background:#111;display:flex;align-items:center;overflow:hidden" id="filmstrip-bottom"></div>
+
+  <!-- Spotlight effect -->
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 50%, rgba(168,85,247,0.08) 0%, transparent 70%);pointer-events:none"></div>
+
+  <!-- Main content -->
+  <div style="text-align:center;z-index:1">
+
+    <!-- Film reel icon -->
+    <div id="reel-icon" style="font-size:4rem;margin-bottom:1.5rem;opacity:0;transform:scale(0.3) rotate(-180deg);transition:all 0.8s cubic-bezier(.34,1.56,.64,1)">🎬</div>
+
+    <!-- CineMind AI title -->
+    <div id="loading-title" style="opacity:0;transform:translateY(30px);transition:all 0.8s ease 0.4s">
+      <div style="font-size:3.5rem;font-weight:900;letter-spacing:6px;background:linear-gradient(135deg,#fff 0%,#a855f7 40%,#22d3ee 70%,#fff 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-size:200%;animation:shimmer 3s infinite linear;margin-bottom:.3rem">CINEMIND</div>
+      <div style="font-size:1.2rem;font-weight:300;letter-spacing:12px;color:#a855f7;margin-bottom:.5rem">A I</div>
+    </div>
+
+    <!-- Tagline -->
+    <div id="loading-tagline" style="opacity:0;transform:translateY(20px);transition:all 0.8s ease 0.8s;font-size:1rem;color:rgba(255,255,255,0.5);letter-spacing:3px;margin-bottom:3rem">YOUR PERSONAL MOVIE UNIVERSE</div>
+
+    <!-- Loading bar -->
+    <div id="loading-bar-wrap" style="opacity:0;transition:opacity 0.5s ease 1s;width:280px;margin:0 auto">
+      <div style="background:rgba(255,255,255,0.08);border-radius:10px;height:3px;overflow:hidden;margin-bottom:.75rem">
+        <div id="loading-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#a855f7,#22d3ee);border-radius:10px;transition:width 0.1s linear;box-shadow:0 0 10px rgba(168,85,247,0.8)"></div>
+      </div>
+      <div id="loading-text" style="font-size:.75rem;color:rgba(255,255,255,0.35);letter-spacing:2px">LOADING</div>
+    </div>
+
+  </div>
+
+  <!-- Corner decorations -->
+  <div style="position:absolute;top:50px;left:30px;width:60px;height:60px;border-top:2px solid rgba(168,85,247,0.3);border-left:2px solid rgba(168,85,247,0.3)"></div>
+  <div style="position:absolute;top:50px;right:30px;width:60px;height:60px;border-top:2px solid rgba(168,85,247,0.3);border-right:2px solid rgba(168,85,247,0.3)"></div>
+  <div style="position:absolute;bottom:50px;left:30px;width:60px;height:60px;border-bottom:2px solid rgba(34,211,238,0.3);border-left:2px solid rgba(34,211,238,0.3)"></div>
+  <div style="position:absolute;bottom:50px;right:30px;width:60px;height:60px;border-bottom:2px solid rgba(34,211,238,0.3);border-right:2px solid rgba(34,211,238,0.3)"></div>
+
+</div>
+
+
+<script src="script.js"></script>
+
+<canvas id="particles"></canvas>
+
+<div class="app">
+<nav>
+  <div class="logo">✦ CINEMIND</div>
+  <div class="nav-right">
+    <button class="nav-btn active" onclick="switchView('home')">Discover</button>
+    <button class="nav-btn" onclick="switchView('dashboard')">Dashboard</button>
+    <button class="nav-btn" onclick="switchView('watchlist')">Watchlist <span class="watchlist-count" id="wl-count">0</span></button>
+    <button class="nav-btn" onclick="switchView('timeline')" style="border-color:#22d3ee;color:#22d3ee">📅 Timeline</button>
+    <button class="nav-btn" onclick="switchView('stats')" style="border-color:#10b981;color:#10b981">📊 Stats</button>
+    <button class="nav-btn" onclick="startQuiz()" style="border-color:var(--gold);color:var(--gold)">🎯 Quiz</button>
+    <button class="nav-btn" id="theme-btn" onclick="toggleTheme()" style="padding:.4rem .6rem" title="Toggle Theme (Auto: Day=Light, Night=Dark)">🌙</button>
+  </div>
+</nav>
+
+<div id="home-view">
+<div class="hero">
+  <div class="hero-badge">✦ AI-POWERED · TMDB DATASET · CONTENT-BASED FILTERING</div>
+  <h1><span class="glow-text">Movie Recommendation</span><br>System</h1>
+  <p>Discover your next favorite film with AI-powered recommendations,<br>semantic matching, and mood-based curation.</p>
+
+  <div class="search-wrap">
+    <div class="search-box" id="search-box">
+      <span style="color:var(--muted);font-size:1.1rem">🔍</span>
+      <input class="search-input" id="search-input" placeholder="Search movies... try 'Inception', 'Dark Knight'..." autocomplete="off"
+        oninput="handleSearch(this.value)" onkeydown="handleKey(event)">
+      <button class="voice-btn" id="voice-btn" onclick="toggleVoice()" title="Voice Search">🎤</button>
+      <button class="search-btn" onclick="runRecommend()"><span>✦ Recommend</span></button>
+    </div>
+    <div class="autocomplete" id="autocomplete" style="display:none"></div>
+  </div>
+
+  <div class="history-list" id="history-list"></div>
+</div>
+
+<div class="filters" id="filter-bar">
+  <div style="color:var(--muted);font-size:.8rem;align-self:center">Filters:</div>
+  <button class="filter-chip active" onclick="setFilter('mood','all',this)">All</button>
+  <button class="filter-chip" onclick="setFilter('mood','trending',this)">🔥 Trending</button>
+  <button class="filter-chip" onclick="setFilter('mood','popular',this)">⭐ Popular</button>
+  <button class="filter-chip" onclick="setFilter('mood','classic2',this)">🎬 Classic</button>
+  <select class="filter-select" onchange="selectMoodEmoji(this.value,this)" id="mood-filter">
+    <option value="all">😊 Mood</option>
+    <option value="happy">😊 Happy</option>
+    <option value="sad">😢 Sad</option>
+    <option value="scary">😱 Scary</option>
+    <option value="funny">🤣 Funny</option>
+    <option value="mindblow">🤯 Mind-Blow</option>
+    <option value="romance">❤️ Romance</option>
+    <option value="action">💥 Action</option>
+    <option value="adventure">🌍 Adventure</option>
+    <option value="kids">🧸 Kids</option>
+    <option value="india">🇮🇳 Indian</option>
+  </select>
+  <select class="filter-select" onchange="setFilter('genre',this.value,this)" id="genre-filter">
+    <option value="">Genre</option>
+    <option>Action</option><option>Comedy</option><option>Drama</option>
+    <option>Horror</option><option>Sci-Fi</option><option>Romance</option>
+    <option>Thriller</option><option>Animation</option><option>Crime</option>
+    <option>Mystery</option><option>Adventure</option><option>Biography</option>
+    <option>Fantasy</option><option>Western</option>
+  </select>
+  <select class="filter-select" onchange="setFilter('rating',this.value,this)" id="rating-filter">
+    <option value="">Min Rating</option>
+    <option value="9">9+</option><option value="8">8+</option>
+    <option value="7">7+</option><option value="6">6+</option>
+  </select>
+  <select class="filter-select" id="year-filter" onchange="handleYearSelect(this.value)">
+    <option value="">📅 Year</option>
+    <option>1957</option><option>1968</option><option>1972</option><option>1980</option><option>1990</option><option>1991</option><option>1993</option><option>1994</option><option>1995</option><option>1997</option><option>1998</option><option>1999</option><option>2000</option><option>2001</option><option>2002</option><option>2003</option><option>2006</option><option>2007</option><option>2008</option><option>2009</option><option>2010</option><option>2012</option><option>2013</option><option>2014</option><option>2015</option><option>2016</option><option>2017</option><option>2018</option><option>2019</option><option>2020</option><option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option>2026</option>
+  </select>
+  <select class="filter-select" onchange="setFilter('lang',this.value,this)" id="lang-filter">
+    <option value="">Language</option>
+    <option value="English">English</option>
+    <option value="Telugu">Telugu</option>
+    <option value="Tamil">Tamil</option>
+    <option value="Kannada">Kannada</option>
+    <option value="Malayalam">Malayalam</option>
+    <option value="Hindi">Hindi</option>
+    <option value="Korean">Korean</option>
+    <option value="Japanese">Japanese</option>
+    <option value="French">French</option>
+  </select>
+</div>
+
+<div class="section-tabs" id="section-tabs">
+  <button class="tab active" onclick="switchTab('trending',this)">🔥 Trending</button>
+  <button class="tab" onclick="switchTab('recommended',this)">✦ Recommended</button>
+  <button class="tab" onclick="switchTab('toprated',this)">⭐ Top Rated</button>
+</div>
+
+<div class="grid-section" id="grid-section">
+  <div class="section-title" id="grid-title">Trending This Week <span class="pill" id="grid-pill">AI Curated</span></div>
+  <div class="movie-grid" id="movie-grid"></div>
+</div>
+</div>
+
+<div id="dashboard-view" style="display:none">
+<div class="dashboard" id="dash-content" style="display:block">
+  <div class="dash-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem">
+    <div>
+      <h2 style="font-size:1.6rem;font-weight:700;margin-bottom:.25rem">Your CineMind Dashboard</h2>
+      <p style="color:var(--muted);font-size:.9rem">Personalized insights from your activity</p>
+    </div>
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+      <button onclick="downloadFullProjectReport()" style="background:linear-gradient(135deg,var(--neon),var(--neon2));border:none;color:#fff;padding:.55rem 1.2rem;border-radius:12px;cursor:pointer;font-size:.85rem;font-weight:600;display:flex;align-items:center;gap:.4rem" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">📊 Full Report</button>
+      <button onclick="downloadProjectSummaryReport()" style="background:linear-gradient(135deg,#f59e0b,#f97316);border:none;color:#fff;padding:.55rem 1.2rem;border-radius:12px;cursor:pointer;font-size:.85rem;font-weight:600" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">🎓 Project Summary</button>
+    </div>
+  </div>
+  <div class="dash-stats">
+    <div class="stat-card"><div class="stat-val" id="ds-watched">0</div><div class="stat-lbl">Movies Viewed</div></div>
+    <div class="stat-card"><div class="stat-val" id="ds-wl">0</div><div class="stat-lbl">Watchlist</div></div>
+    <div class="stat-card"><div class="stat-val" id="ds-genres">—</div><div class="stat-lbl">Top Genre</div></div>
+    <div class="stat-card"><div class="stat-val" id="ds-searches">0</div><div class="stat-lbl">Searches</div></div>
+  </div>
+
+  <!-- WATCH PROGRESS RING -->
+  <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem;margin-bottom:1.5rem;display:flex;align-items:center;gap:2rem;flex-wrap:wrap">
+    <div style="text-align:center;flex-shrink:0">
+      <div style="font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:1rem;letter-spacing:1px">WATCH PROGRESS</div>
+      <div style="position:relative;width:160px;height:160px;margin:0 auto">
+        <canvas id="progress-ring" width="160" height="160"></canvas>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <div id="ring-percent" style="font-size:1.8rem;font-weight:900;background:linear-gradient(135deg,var(--neon),var(--neon2));-webkit-background-clip:text;-webkit-text-fill-color:transparent">0%</div>
+          <div id="ring-count" style="font-size:.8rem;color:var(--muted);margin-top:.2rem">0 / 0</div>
+          <div style="font-size:.65rem;color:var(--muted);margin-top:.1rem">watched</div>
+        </div>
+      </div>
+    </div>
+    <div style="flex:1;min-width:200px">
+      <div style="font-size:1.1rem;font-weight:700;margin-bottom:.5rem">Your Movie Journey</div>
+      <div id="ring-message" style="color:var(--muted);font-size:.9rem;line-height:1.6;margin-bottom:1rem"></div>
+      <div style="background:rgba(255,255,255,0.05);border-radius:10px;height:8px;overflow:hidden;margin-bottom:.4rem">
+        <div id="ring-linear-bar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--neon),var(--neon2));border-radius:10px;transition:width 1.5s cubic-bezier(.34,1.2,.64,1);box-shadow:0 0 10px rgba(168,85,247,0.5)"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)">
+        <span id="ring-left">0 movies left to explore</span>
+        <span id="ring-total">of 0 total</span>
+      </div>
+      <div id="ring-badges" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem"></div>
+    </div>
+  </div>
+
+  <!-- CHARTS SECTION -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2rem" id="charts-section">
+
+    <!-- BAR CHART -->
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:1rem;font-weight:700;margin-bottom:1.25rem">📊 Movies by Genre</div>
+      <div id="bar-chart"></div>
+    </div>
+
+    <!-- PIE CHART -->
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:1rem;font-weight:700;margin-bottom:1.25rem">🌐 Language Distribution</div>
+      <div style="display:flex;align-items:center;gap:1.5rem">
+        <canvas id="pie-chart" width="160" height="160" style="flex-shrink:0"></canvas>
+        <div id="pie-legend" style="display:flex;flex-direction:column;gap:.5rem;font-size:.8rem"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- YEAR BAR CHART -->
+  <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem;margin-bottom:2rem">
+    <div style="font-size:1rem;font-weight:700;margin-bottom:1.25rem">📅 Movies by Year (Database)</div>
+    <div id="year-bar-chart" style="overflow-x:auto"></div>
+  </div>
+
+  <div class="section-title" style="margin-bottom:1rem">🕓 Search History</div>
+  <div id="dash-history" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:2rem"></div>
+  <div class="section-title" style="margin-bottom:1rem">💾 Your Watchlist</div>
+  <div class="wl-grid" id="wl-grid-dash"></div>
+</div>
+</div>
+
+<div id="watchlist-view" style="display:none">
+<div style="max-width:1300px;margin:0 auto;padding:2rem">
+
+  <!-- Header -->
+  <div style="display:inline-flex;align-items:center;gap:.5rem;background:rgba(168,85,247,0.12);border:1px solid var(--border);padding:.35rem .9rem;border-radius:20px;font-size:.75rem;color:var(--neon);margin-bottom:.75rem;letter-spacing:1px">💾 MY WATCHLIST</div>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:2rem">
+    <div>
+      <h2 style="font-size:1.8rem;font-weight:800;margin-bottom:.25rem">Your Movie Collection <span class="pill" id="wl-pill">0 films</span></h2>
+      <p style="color:var(--muted);font-size:.9rem">Visual breakdown of your saved movies</p>
+    </div>
+    <div style="display:flex;gap:.75rem">
+      <button onclick="downloadWatchlist('txt')" style="background:linear-gradient(135deg,var(--neon),var(--neon2));border:none;color:#fff;padding:.45rem 1.2rem;border-radius:9px;cursor:pointer;font-size:.82rem;font-weight:600" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">📥 Download Watchlist</button>
+    </div>
+  </div>
+
+  <!-- EMPTY STATE -->
+  <div id="wl-empty" style="display:none;text-align:center;padding:4rem 2rem">
+    <div style="font-size:4rem;margin-bottom:1rem">🎬</div>
+    <h3 style="font-size:1.4rem;font-weight:700;margin-bottom:.5rem">Your watchlist is empty</h3>
+    <p style="color:var(--muted)">Click the ♡ button on any movie to add it here!</p>
+  </div>
+
+  <!-- STATS CARDS ROW -->
+  <div id="wl-stats-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1rem;margin-bottom:1.5rem"></div>
+
+  <!-- CHARTS ROW -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem" id="wl-charts-row">
+
+    <!-- Genre chart -->
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:1.1rem">🎭 Genres in Watchlist</div>
+      <div id="wl-genre-bars"></div>
+    </div>
+
+    <!-- Language chart -->
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:1.1rem">🌍 Languages in Watchlist</div>
+      <div id="wl-lang-bars"></div>
+    </div>
+
+  </div>
+
+  <!-- RATING + YEAR ROW -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem" id="wl-charts-row2">
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:1.1rem">⭐ Rating Breakdown</div>
+      <div id="wl-rating-bars"></div>
+    </div>
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:1.1rem">🏆 Top Rated in Watchlist</div>
+      <div id="wl-top3"></div>
+    </div>
+  </div>
+
+  <!-- MOVIE GRID -->
+  <div style="font-size:1rem;font-weight:700;margin-bottom:1rem">🎬 All Watchlisted Movies</div>
+  <div class="movie-grid" id="wl-grid"></div>
+
+</div>
+</div>
+<div id="timeline-view" style="display:none">
+<div style="max-width:1300px;margin:0 auto;padding:2rem">
+  <div style="display:inline-flex;align-items:center;gap:.5rem;background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.3);padding:.35rem .9rem;border-radius:20px;font-size:.75rem;color:#22d3ee;margin-bottom:.75rem;letter-spacing:1px">📅 MOVIE TIMELINE</div>
+  <h2 style="font-size:1.8rem;font-weight:800;margin-bottom:.4rem">Cinema Through the Years</h2>
+  <p style="color:var(--muted);font-size:.9rem;margin-bottom:2rem">Click any year to see movies from that era</p>
+  <div id="timeline-container"></div>
+  <div id="timeline-movies" style="margin-top:2rem"></div>
+</div>
+</div>
+
+<!-- ── STATS VIEW ──────────────────────────────────────────── -->
+<div id="stats-view" style="display:none">
+<div style="max-width:1300px;margin:0 auto;padding:2rem">
+  <div style="display:inline-flex;align-items:center;gap:.5rem;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);padding:.35rem .9rem;border-radius:20px;font-size:.75rem;color:#10b981;margin-bottom:.75rem;letter-spacing:1px">📊 GENRE STATISTICS</div>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:2rem">
+    <div>
+      <h2 style="font-size:1.8rem;font-weight:800;margin-bottom:.4rem">Database Analytics</h2>
+      <p style="color:var(--muted);font-size:.9rem">Full breakdown of your movie collection</p>
+    </div>
+    <button onclick="downloadAnalyticsReport()" style="background:linear-gradient(135deg,#10b981,#22d3ee);border:none;color:#fff;padding:.55rem 1.2rem;border-radius:12px;cursor:pointer;font-size:.85rem;font-weight:600" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">📈 Download Analytics Report</button>
+  </div>
+
+  <!-- TOP STATS ROW -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:2rem" id="stats-top-cards"></div>
+
+  <!-- GENRE BAR -->
+  <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem;margin-bottom:1.5rem">
+    <div style="font-size:1rem;font-weight:700;margin-bottom:1.25rem">🎭 Genre Breakdown</div>
+    <div id="stats-genre-bars"></div>
+  </div>
+
+  <!-- LANGUAGE + YEAR ROW -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem">
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:1rem;font-weight:700;margin-bottom:1.25rem">🌍 Language Distribution</div>
+      <div id="stats-lang-bars"></div>
+    </div>
+    <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+      <div style="font-size:1rem;font-weight:700;margin-bottom:1.25rem">⭐ Rating Distribution</div>
+      <div id="stats-rating-bars"></div>
+    </div>
+  </div>
+
+  <!-- TOP RATED TABLE -->
+  <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem">
+    <div style="font-size:1rem;font-weight:700;margin-bottom:1.25rem">🏆 Top 10 Highest Rated</div>
+    <div id="stats-top10"></div>
+  </div>
+
+  <!-- RATING HEATMAP -->
+  <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:18px;padding:1.5rem;margin-bottom:1.5rem">
+    <div style="font-size:1rem;font-weight:700;margin-bottom:.5rem">⭐ Rating Heatmap</div>
+    <p style="color:var(--muted);font-size:.8rem;margin-bottom:1.25rem">Every movie in your database — darker = lower rating, brighter = higher rating. Click any cell to open that movie.</p>
+    <div id="rating-heatmap"></div>
+    <!-- Legend -->
+    <div style="display:flex;align-items:center;gap:.5rem;margin-top:1rem;flex-wrap:wrap">
+      <span style="font-size:.75rem;color:var(--muted)">Low Rating</span>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(260,40%,15%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(268,46%,22%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(276,52%,29%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(284,58%,36%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(292,64%,43%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(300,70%,50%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(308,76%,57%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(316,82%,64%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(324,88%,71%)"></div>
+      <div style="width:20px;height:20px;border-radius:4px;background:hsl(332,94%,78%)"></div>
+      <span style="font-size:.75rem;color:var(--muted)">High Rating</span>
+      <span style="margin-left:auto;font-size:.72rem;color:var(--muted)">Hover = details · Click = open movie</span>
+    </div>
+  </div>
+</div>
+</div>
+<!-- ── TIMELINE VIEW ───────────────────────────────────────── -->
+
+<!-- DIRECTOR PAGE -->
+<div id="director-page" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:200;overflow-y:auto;padding:2rem">
+  <div style="max-width:1200px;margin:0 auto">
+    <button onclick="closeDirectorPage()" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:var(--muted);padding:.5rem 1.2rem;border-radius:10px;cursor:pointer;font-size:.85rem;margin-bottom:2rem" onmouseover="this.style.borderColor='var(--neon)';this.style.color='var(--neon)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.1)';this.style.color='var(--muted)'">← Back</button>
+    <div style="display:inline-flex;align-items:center;gap:.5rem;background:rgba(168,85,247,0.12);border:1px solid var(--border);padding:.35rem .9rem;border-radius:20px;font-size:.75rem;color:var(--neon);margin-bottom:.75rem;letter-spacing:1px">🎬 DIRECTOR</div>
+    <h2 id="director-name" style="font-size:2rem;font-weight:800;margin-bottom:.4rem"></h2>
+    <p id="director-count" style="color:var(--muted);margin-bottom:2rem"></p>
+    <div id="director-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:1.5rem"></div>
+  </div>
+</div>
+
+<!-- MOVIE QUIZ -->
+<div id="quiz-panel" style="display:none;position:fixed;inset:0;background:rgba(3,4,10,0.96);z-index:300;overflow-y:auto;padding:2rem;backdrop-filter:blur(20px)">
+  <div style="max-width:650px;margin:0 auto;text-align:center" id="quiz-inner">
+
+    <!-- MODE SELECT SCREEN -->
+    <div id="quiz-mode-screen">
+      <button onclick="closeQuiz()" style="float:right;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:var(--muted);padding:.4rem 1rem;border-radius:8px;cursor:pointer">✕ Close</button>
+      <div style="clear:both;padding-top:1rem">
+        <div style="font-size:4rem;margin-bottom:.75rem">🎬</div>
+        <div style="font-size:.75rem;color:var(--neon);letter-spacing:2px;margin-bottom:.5rem">CINEMIND QUIZ</div>
+        <h2 style="font-size:2rem;font-weight:800;margin-bottom:.5rem">Choose Difficulty</h2>
+        <p style="color:var(--muted);font-size:.9rem;margin-bottom:2rem">Select your challenge level</p>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:2rem">
+          <div onclick="beginQuiz('easy')" style="background:rgba(16,185,129,0.1);border:2px solid rgba(16,185,129,0.3);border-radius:16px;padding:1.5rem;cursor:pointer;transition:all .3s" onmouseover="this.style.background='rgba(16,185,129,0.2)';this.style.transform='translateY(-4px)'" onmouseout="this.style.background='rgba(16,185,129,0.1)';this.style.transform=''">
+            <div style="font-size:2rem;margin-bottom:.5rem">😊</div>
+            <div style="font-weight:800;font-size:1.1rem;color:#10b981">EASY</div>
+            <div style="font-size:.75rem;color:var(--muted);margin-top:.4rem">⏱ 30 seconds<br>4 options<br>10 questions</div>
+          </div>
+          <div onclick="beginQuiz('medium')" style="background:rgba(245,158,11,0.1);border:2px solid rgba(245,158,11,0.3);border-radius:16px;padding:1.5rem;cursor:pointer;transition:all .3s" onmouseover="this.style.background='rgba(245,158,11,0.2)';this.style.transform='translateY(-4px)'" onmouseout="this.style.background='rgba(245,158,11,0.1)';this.style.transform=''">
+            <div style="font-size:2rem;margin-bottom:.5rem">😎</div>
+            <div style="font-weight:800;font-size:1.1rem;color:#f59e0b">MEDIUM</div>
+            <div style="font-size:.75rem;color:var(--muted);margin-top:.4rem">⏱ 15 seconds<br>4 options<br>10 questions</div>
+          </div>
+          <div onclick="beginQuiz('hard')" style="background:rgba(239,68,68,0.1);border:2px solid rgba(239,68,68,0.3);border-radius:16px;padding:1.5rem;cursor:pointer;transition:all .3s" onmouseover="this.style.background='rgba(239,68,68,0.2)';this.style.transform='translateY(-4px)'" onmouseout="this.style.background='rgba(239,68,68,0.1)';this.style.transform=''">
+            <div style="font-size:2rem;margin-bottom:.5rem">😱</div>
+            <div style="font-weight:800;font-size:1.1rem;color:#ef4444">HARD</div>
+            <div style="font-size:.75rem;color:var(--muted);margin-top:.4rem">⏱ 8 seconds<br>6 options<br>10 questions</div>
+          </div>
+        </div>
+
+        <!-- LEADERBOARD -->
+        <div style="background:var(--card);border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:1.25rem;text-align:left">
+          <div style="font-size:.9rem;font-weight:700;margin-bottom:.75rem;text-align:center">🏆 Your Best Scores</div>
+          <div id="quiz-leaderboard"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUIZ GAME SCREEN -->
+    <div id="quiz-game-screen" style="display:none">
+      <button onclick="closeQuiz()" style="float:right;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:var(--muted);padding:.4rem 1rem;border-radius:8px;cursor:pointer">✕ Close</button>
+      <div style="clear:both;padding-top:.5rem">
+        <div style="display:flex;justify-content:center;gap:.75rem;margin-bottom:1.25rem;flex-wrap:wrap">
+          <div style="background:rgba(168,85,247,0.15);border:1px solid var(--border);padding:.4rem 1rem;border-radius:10px;font-size:.82rem">Score: <b id="quiz-score" style="color:var(--neon)">0</b></div>
+          <div style="background:rgba(168,85,247,0.15);border:1px solid var(--border);padding:.4rem 1rem;border-radius:10px;font-size:.82rem">Q: <b id="quiz-num" style="color:var(--neon)">1</b>/10</div>
+          <div style="background:rgba(168,85,247,0.15);border:1px solid var(--border);padding:.4rem 1rem;border-radius:10px;font-size:.82rem">⏱ <b id="quiz-timer" style="color:var(--gold)">15</b>s</div>
+          <div style="background:rgba(168,85,247,0.15);border:1px solid var(--border);padding:.4rem 1rem;border-radius:10px;font-size:.82rem" id="quiz-mode-badge">😎 Medium</div>
+        </div>
+        <div id="quiz-poster-wrap" style="margin:0 auto 1.25rem;width:200px;height:300px;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.8)">
+          <img id="quiz-poster" src="" style="width:100%;height:100%;object-fit:cover">
+        </div>
+        <div id="quiz-hint" style="color:var(--muted);font-size:.82rem;margin-bottom:.75rem"></div>
+        <div id="quiz-options" style="display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-bottom:.75rem"></div>
+        <div id="quiz-feedback" style="min-height:1.8rem;font-size:.95rem;font-weight:600;margin-bottom:.75rem"></div>
+        <button id="quiz-next-btn" onclick="nextQuizQuestion()" style="display:none;background:linear-gradient(135deg,var(--neon),var(--neon2));border:none;color:#fff;padding:.65rem 2rem;border-radius:12px;cursor:pointer;font-weight:700;font-size:.9rem">Next Question →</button>
+      </div>
+    </div>
+
+    <!-- RESULTS SCREEN -->
+    <div id="quiz-results-screen" style="display:none"></div>
+
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="closeModal(event)">
+<div class="modal">
+  <div class="modal-header">
+    <div id="modal-backdrop-container"></div>
+    <div class="modal-header-overlay">
+      <div id="modal-poster-container"></div>
+      <div>
+        <div class="modal-title" id="modal-title"></div>
+        <div class="modal-subtitle" id="modal-subtitle"></div>
+      </div>
+    </div>
+    <button class="modal-close" onclick="closeModal()">✕</button>
+  </div>
+  <div class="modal-body">
+    <div class="info-grid" id="modal-info-grid"></div>
+    <div id="modal-rating-bar-section"></div>
+    <div class="conf-bar-wrap" id="modal-bars"></div>
+    <div style="margin-bottom:1rem"><div style="font-size:.85rem;color:var(--muted);margin-bottom:.5rem">Mood Classification</div><div class="mood-tags" id="modal-moods"></div></div>
+    <div class="ai-box" id="modal-ai-box"><div class="ai-box-title">✦ AI Recommendation Insight</div><div class="ai-box-text" id="modal-ai-text"><div class="typing-dots"><span></span><span></span><span></span></div></div></div>
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+      <button class="add-wl-btn" id="modal-wl-btn" onclick="toggleWatchlistModal()" style="flex:1">+ Add to Watchlist</button>
+      <button onclick="shareMovie()" style="flex:1;background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.3);color:#22d3ee;padding:.75rem 1.5rem;border-radius:12px;cursor:pointer;font-weight:600;font-size:.9rem;transition:all .3s" onmouseover="this.style.background='rgba(34,211,238,0.2)'" onmouseout="this.style.background='rgba(34,211,238,0.1)'">📋 Share Movie</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- CHAT -->
+<div class="chat-panel" id="chat-panel">
+  <div class="chat-head">
+    <div class="chat-avatar">🤖</div>
+    <div>
+      <div class="chat-name">CineMind AI</div>
+      <div class="chat-status"><div class="chat-dot"></div>Online</div>
+    </div>
+    <button onclick="toggleChat()" style="margin-left:auto;background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem">✕</button>
+  </div>
+  <div class="chat-msgs" id="chat-msgs"></div>
+
+  <!-- QUICK SUGGESTIONS -->
+  <div id="chat-suggestions" style="padding:.5rem .75rem;display:flex;flex-wrap:wrap;gap:.35rem;border-top:1px solid rgba(255,255,255,0.06);flex-shrink:0;overflow-x:auto">
+    <div style="font-size:.65rem;color:var(--muted);width:100%;margin-bottom:.2rem">💡 Quick ask:</div>
+    <button onclick="quickChat('best horror')" class="suggest-btn">😱 Best Horror</button>
+    <button onclick="quickChat('tamil')" class="suggest-btn">🎭 Tamil</button>
+    <button onclick="quickChat('top rated')" class="suggest-btn">🏆 Top Rated</button>
+    <button onclick="quickChat('action')" class="suggest-btn">💥 Action</button>
+    <button onclick="quickChat('2024')" class="suggest-btn">🆕 2024</button>
+    <button onclick="quickChat('kids')" class="suggest-btn">🧸 Kids</button>
+    <button onclick="quickChat('tonight')" class="suggest-btn">🌙 Tonight</button>
+    <button onclick="quickChat('telugu')" class="suggest-btn">🎬 Telugu</button>
+    <button onclick="quickChat('best one')" class="suggest-btn">✨ Best Pick</button>
+  </div>
+
+  <div class="chat-input-row">
+    <input class="chat-input" id="chat-input" placeholder="Ask about movies..." onkeydown="if(event.key==='Enter')sendChat()" style="pointer-events:all;cursor:text;user-select:text;-webkit-user-select:text" autocomplete="off">
+    <button class="chat-send" onclick="sendChat()">➤</button>
+  </div>
+</div>
+<button class="chat-fab" onclick="toggleChat()">🤖</button>
+
+<div class="toast" id="toast"></div>
+
+
+<!-- BACK TO TOP BUTTON -->
+<button id="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'})"
+  style="position:fixed;bottom:6.5rem;right:2rem;width:44px;height:44px;border-radius:50%;
+  background:linear-gradient(135deg,var(--neon),var(--neon2));border:none;color:#fff;
+  font-size:1.2rem;cursor:pointer;z-index:150;opacity:0;pointer-events:none;
+  transform:translateY(20px);transition:all .3s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 4px 20px rgba(168,85,247,0.5);display:flex;align-items:center;justify-content:center"
+  title="Back to Top">↑</button>
+
+</body>
+</html>
